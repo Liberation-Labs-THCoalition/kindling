@@ -206,8 +206,9 @@ def test_settings_out_of_range_or_a_key_in_api_key_env_stop_with_a_message(cli, 
 def test_a_db_under_your_home_folder_is_expanded_and_an_empty_one_refused(tmp_path, monkeypatch):
     from starter_agent.config import load_config
     monkeypatch.setenv("HOME", str(tmp_path / "home"))
+    monkeypatch.setenv("USERPROFILE", str(tmp_path / "home"))    # Windows reads this one, not HOME
     (tmp_path / "agent.json").write_text('{"db": "~/kindling/agent.db"}')
-    assert load_config(str(tmp_path / "agent.json")).db == str(tmp_path / "home" / "kindling" / "agent.db")
+    assert Path(load_config(str(tmp_path / "agent.json")).db) == tmp_path / "home" / "kindling" / "agent.db"
     (tmp_path / "agent.json").write_text('{"db": ""}')
     try:
         stopped = load_config(str(tmp_path / "agent.json"))

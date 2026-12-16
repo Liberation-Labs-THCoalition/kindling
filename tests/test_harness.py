@@ -12,7 +12,7 @@ def test_the_snapshot_copies_the_code_and_never_a_venv_secrets_or_memory(tmp_pat
         (root / name).parent.mkdir(parents=True, exist_ok=True)
         (root / name).write_text("x")
     mutants.snapshot(root, frozen)
-    copied = sorted(str(p.relative_to(frozen)) for p in frozen.rglob("*") if p.is_file())
+    copied = sorted(p.relative_to(frozen).as_posix() for p in frozen.rglob("*") if p.is_file())
     assert copied == ["README.md", "pytest.ini", "starter_agent/agent.py", "tests/test_x.py"]
 
 

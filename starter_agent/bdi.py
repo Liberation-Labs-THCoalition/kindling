@@ -48,14 +48,16 @@ def next_rank(store):
 
 
 def similar_desire(store, text):
-    """The live desire sharing at least three quarters of its content words with `text` (of the smaller set),
-    else None. Content words leave out stopwords and count digits (models.content_words), so "Write the
-    methods section" and "Write the results section" (two of three) are two desires, and so are "Replicate
-    figure 3" and "Replicate figure 4". Only a note: it never blocks an add."""
+    """The live desire sharing at least 60% of its content words with `text` (of the smaller set), else None.
+    Kat's line. Content words leave out stopwords and count digits (models.content_words). It still notes
+    "Write the methods section" beside "Write the results section" (two of three), because that pair has the
+    same shape as "Write the methods section" beside "Write the method section", a real duplicate; no line on
+    this overlap can tell them apart, and a stray note costs one line while a missed one is a silent duplicate.
+    Only a note: it never blocks an add."""
     mine = content_words(text)
     for desire in live_desires(store):
         theirs = content_words(desire["text"])
-        if mine and theirs and len(mine & theirs) * 4 >= 3 * min(len(mine), len(theirs)):
+        if mine and theirs and len(mine & theirs) * 10 >= 6 * min(len(mine), len(theirs)):
             return desire
     return None
 

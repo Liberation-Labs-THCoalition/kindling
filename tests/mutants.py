@@ -748,9 +748,9 @@ MUTANTS = [
         "        if shared >= 2 and shared * 2 >=", "        if shared * 2 >=")]),
     ("K7 a replace needs half the shorter one's content words, not the longer's", "starter_agent/models.py", [(
         "shared * 2 >= min(len(mine), len(content_words(old)))", "shared * 2 >= max(len(mine), len(content_words(old)))")]),
-    ("K8 half the shorter one's, whichever is the old belief (the r2 verifier's R3)", "starter_agent/models.py", [(
+    ("K8 half the shorter one's, whichever is the old belief (the reverse pair)", "starter_agent/models.py", [(
         "shared * 2 >= min(len(mine), len(content_words(old)))", "shared * 2 >= len(content_words(old))")]),
-    ("K9 exactly half is enough (the r2 verifier's R5)", "starter_agent/models.py", [(
+    ("K9 exactly half is enough (the boundary pair)", "starter_agent/models.py", [(
         "shared * 2 >= min(len(mine), len(content_words(old)))", "shared * 2 > min(len(mine), len(content_words(old)))")]),
     ("K10 stopwords are left out of the word rules", "starter_agent/models.py", [(
         'text.lower())) - STOPWORDS\n', 'text.lower()))\n')]),
@@ -760,10 +760,12 @@ MUTANTS = [
         're.findall(r"[a-z0-9]+", text.lower())', 're.findall(r"[a-z0-9]+", text)')]),
     ("K13 the duplicate-desire note uses content words", "starter_agent/bdi.py", [(
         '        theirs = content_words(desire["text"])\n', '        theirs = set(desire["text"].lower().split())\n')]),
-    ("K14 the duplicate-desire note needs three quarters, not 60%", "starter_agent/bdi.py", [(
-        "len(mine & theirs) * 4 >= 3 * min(", "len(mine & theirs) * 10 >= 6 * min(")]),
-    ("K15 exactly three quarters gets the duplicate-desire note", "starter_agent/bdi.py", [(
-        "len(mine & theirs) * 4 >= 3 * min(", "len(mine & theirs) * 4 > 3 * min(")]),
+    ("K14 the duplicate-desire note needs 60% (Kat's line), not half", "starter_agent/bdi.py", [(
+        "len(mine & theirs) * 10 >= 6 * min(", "len(mine & theirs) * 2 >= 1 * min(")]),
+    ("K15 exactly 60% gets the duplicate-desire note", "starter_agent/bdi.py", [(
+        "len(mine & theirs) * 10 >= 6 * min(", "len(mine & theirs) * 10 > 6 * min(")]),
+    ("K27 the duplicate-desire note doesn't need three quarters", "starter_agent/bdi.py", [(
+        "len(mine & theirs) * 10 >= 6 * min(", "len(mine & theirs) * 4 >= 3 * min(")]),
     ("K16 `ok` on a belief nothing flagged makes no new version", "starter_agent/bdi.py", [(
         '    if latest["flag"] == flag:', '    if False:')]),
     ("K17 `ok` on an unflagged belief says nothing changed", "starter_agent/cli.py", [(

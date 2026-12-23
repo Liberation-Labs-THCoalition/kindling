@@ -334,11 +334,15 @@ def test_an_intention_says_whether_its_words_were_yours_or_the_agents_question(c
 
 @pytest.mark.parametrize("first, second", [
     ("my advisor is Dr. Lee", "my deadline is Friday"),             # they share only "my" and "is"
-    ("my advisor is Lee", "my advisor is Kim"),                     # one content word shared: both stay
+    ("my advisor is Lee", "my advisor is Kim"),                     # a real revision, missed ON PURPOSE: one
+                                                                    # content word, the shape of "Lee is kind" /
+                                                                    # "Lee is tall"; the rule errs toward keeping both
     ("the rats in cage 2 weigh more than the mice in cage 5",       # two shared, but under half of either
      "the cage rota for the rats hangs on the lab wall"),
-], ids=["stopwords-only", "one-content-word", "two-but-under-half"])
-def test_short_unrelated_beliefs_are_both_kept_in_the_demo(cli, capsys, first, second):
+    ("dose 5 10 20 mg", "dose 6 12 24 mg"),                         # digits count: 2 of 5. Without them it's
+                                                                    # 2 of 2 and would replace
+], ids=["stopwords-only", "one-content-word-kept-on-purpose", "two-but-under-half", "digits-count"])
+def test_pairs_sharing_too_little_are_both_kept_in_the_demo(cli, capsys, first, second):
     assert cli("chat", f"remember: {first}") == 0 and cli("chat", f"remember: {second}") == 0
     assert "replaces" not in capsys.readouterr().out
     assert cli("beliefs") == 0 and capsys.readouterr().out.count("\n") == 2
@@ -399,12 +403,17 @@ def test_desire_add_notes_a_desire_that_says_nearly_the_same(cli, capsys):
 
 @pytest.mark.parametrize("first, second, noted", [
     ("Weigh the mice every week", "Weigh the mice each week", True),        # 3 of 4 content words: the note
-    ("Write the methods section", "Write the results section", False),      # 2 of 3: two different desires
-    ("Replicate figure 3", "Replicate figure 4", False),                    # the digit is a word: 2 of 3
+    ("Write the methods section", "Write the method section", True),        # 2 of 3: a real duplicate
+    ("Write the methods section", "Write the results section", True),       # 2 of 3: the same shape, so it's
+                                                                            # noted too (a stray note, accepted)
+    ("Check the cage 4 rats daily", "Check the cage 5 mice daily", True),   # exactly 60% (3 of 5): the note
+    ("Weigh the rats", "Weigh the mice", False),                            # 1 of 2, under 60%: no note
+    ("Rerun trials 12 14 16", "Rerun trials 13 15 17", False),              # digits count: 2 of 5. Without
+                                                                            # them it's 2 of 2 and noted
     ("Do the stats", "Do the stats again", True),                           # 1 of 1: the old one's stopwords
-], ids=["three-quarters", "methods-results", "figure-3-figure-4", "old-ones-stopwords"])     # don't count either
-def test_the_duplicate_desire_note_needs_three_quarters_of_the_smaller_set_of_content_words(cli, capsys, first,
-                                                                                           second, noted):
+], ids=["three-of-four", "method-methods", "methods-results", "exactly-60", "half", "digits-count", "old-ones-stopwords"])
+def test_the_duplicate_desire_note_needs_60_percent_of_the_smaller_set_of_content_words(cli, capsys, first,
+                                                                                       second, noted):
     assert cli("desire", "add", first) == 0 and cli("desire", "add", second) == 0
     assert ("already says nearly the same" in capsys.readouterr().out) is noted
 

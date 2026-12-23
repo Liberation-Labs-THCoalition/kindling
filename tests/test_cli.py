@@ -401,7 +401,8 @@ def test_desire_add_notes_a_desire_that_says_nearly_the_same(cli, capsys):
     ("Weigh the mice every week", "Weigh the mice each week", True),        # 3 of 4 content words: the note
     ("Write the methods section", "Write the results section", False),      # 2 of 3: two different desires
     ("Replicate figure 3", "Replicate figure 4", False),                    # the digit is a word: 2 of 3
-], ids=["three-quarters", "methods-results", "figure-3-figure-4"])
+    ("Do the stats", "Do the stats again", True),                           # 1 of 1: the old one's stopwords
+], ids=["three-quarters", "methods-results", "figure-3-figure-4", "old-ones-stopwords"])     # don't count either
 def test_the_duplicate_desire_note_needs_three_quarters_of_the_smaller_set_of_content_words(cli, capsys, first,
                                                                                            second, noted):
     assert cli("desire", "add", first) == 0 and cli("desire", "add", second) == 0

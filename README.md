@@ -356,3 +356,8 @@ mutant's folder, and the whole scratch folder if every mutant was killed.
 - The memory design is from Nexus's Mnemosyne.
 - The beliefs-and-intentions core is from Kintsugi, whose design began in Thomas's Orion.
 - Curiosity is Lyra's design.
+- Kat (GitHub: AlleyTill) and Zaq, who contributed as Q, found these by running the demo and the Anthropic
+  backend on Windows (pull request #2): the demo's belief replacement (so `beliefs history` has something to
+  show), the demo's confidence stated as fixed, the no-op `beliefs ok`, the duplicate-desire note, the line
+  that says where an intention's words came from, Anthropic's refuse-rather-than-cut note, and the fixes for
+  the two tests that failed on Windows.

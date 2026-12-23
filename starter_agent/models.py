@@ -49,14 +49,29 @@ def handed_beliefs(prompt):
     return [(int(i), t) for i, t in re.findall(r"^#(\d+) \(confidence [0-9.]+[^)]*\): (.*)$", block, re.M)]
 
 
+# Function words, left out when two texts are compared: "my advisor is Dr. Lee" and "my deadline is Friday"
+# share "my" and "is", and are about different things.
+STOPWORDS = frozenset(
+    "a an the and or but not no of to in on at for with by from as about into than then so "
+    "is are was were be been being am has have had do does did will would can could should "
+    "i me my mine we us our you your he him his she her it its they them their this that these those "
+    "now just also very".split())
+
+
+def content_words(text):
+    """The words that say what a text is about: lower case, letters and digits ("40" counts), no stopwords."""
+    return set(re.findall(r"[a-z0-9]+", text.lower())) - STOPWORDS
+
+
 def same_subject(beliefs, text):
-    """The id of the newest current belief sharing at least half the words of the shorter text, else None.
-    A crude rule, on purpose: it is only here so the demo can show a belief being replaced."""
-    words = lambda s: set(re.findall(r"[a-z]+", s.lower()))
-    mine = words(text)
+    """The id of the newest current belief sharing at least two content words with `text`, and at least half
+    the shorter one's, else None. A crude rule, on purpose: it is only here so the demo can show a belief
+    being replaced. It errs toward keeping both: a missed replace leaves two beliefs side by side, while a
+    wrong one would hide a real belief behind an unrelated one."""
+    mine = content_words(text)
     for belief_id, old in reversed(beliefs):
-        theirs = words(old)
-        if mine and theirs and len(mine & theirs) * 2 >= min(len(mine), len(theirs)):
+        shared = len(mine & content_words(old))
+        if shared >= 2 and shared * 2 >= min(len(mine), len(content_words(old))):
             return belief_id
     return None
 
@@ -65,7 +80,8 @@ def demo_brain(messages):
     """The no-key demo: a 'model' made of four rules, so you can watch every part work.
     - a message starting "remember:" becomes a belief, citing your turn as its evidence, with a fixed
       confidence of 0.60 (the demo never raises or lowers it; a real model sets its own);
-    - a second "remember:" sharing at least half its words with a current belief replaces that belief;
+    - a second "remember:" sharing at least two content words with a current belief, and at least half the
+      shorter one's, replaces that belief (see same_subject);
     - a message ending in "?" gets "I'm not sure about that yet", which curiosity will notice;
     - at the end of a session, curiosity quotes that phrase back as an open question."""
     system, prompt = messages[0]["content"], messages[-1]["content"]
@@ -173,7 +189,8 @@ def answer_room(window, messages):
 def compare_count(server, messages, counted, cuts=True):
     """After a call: the server's own count of the prompt (None if it gave none) against the estimate.
     - Over it by more than a quarter, the estimate undercounted: the side that can let a prompt too long for
-      the window through. That is printed, each time.
+      the window through. That is printed, each time, for every server; for one that refuses such a prompt
+      (cuts=False) the note adds that it refuses rather than cuts, so nothing is lost in silence.
     - Under it by more than a quarter is usual with Ollama's prompt cache (it counts only what it didn't
       reuse), but it is also what a cut looks like: a prompt Ollama cut counted about half its window (Nexus,
       20 Nov). So it goes in the log only (take_counts), unless this run has a known risk of a cut (an
@@ -185,12 +202,12 @@ def compare_count(server, messages, counted, cuts=True):
         return
     said = f"{server} counted {counted:,} prompt tokens; Kindling estimated {guessed:,}"
     if counted > guessed:
-        # A server that refuses a too-long prompt (cuts=False: Anthropic) can't cut one in silence.
-        risk = ("The estimate undercounts your text, so the length check may let through a prompt too long for "
-                "the window." if cuts else
-                "The estimate undercounts your text, but this server refuses a prompt that is too long rather "
-                "than cutting it, so nothing is lost in silence.")
-        print(f"Note: {said}, over a quarter more. {risk}", file=sys.stderr)
+        # Every server gets the warning: the length check can pass a prompt the server then turns away. A
+        # server that refuses a too-long prompt (cuts=False: Anthropic) can't cut one in silence; say so too.
+        refuses = ("" if cuts else " This server refuses such a prompt rather than cutting it: the turn fails "
+                   "with an error, and nothing is lost in silence.")
+        print(f"Note: {said}, over a quarter more. The estimate undercounts your text, so the length check may "
+              f"let through a prompt too long for the window.{refuses}", file=sys.stderr)
         return
     COUNTS.append(f"{said}, over a quarter fewer")
     if RISKS and cuts:

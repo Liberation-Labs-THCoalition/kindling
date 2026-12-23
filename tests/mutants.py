@@ -368,8 +368,8 @@ MUTANTS = [
     ("a dropped belief is no longer current", "starter_agent/bdi.py", [(
         "CURRENT = \"flag IS NOT 'removed' AND flag IS NOT 'dropped'\"", "CURRENT = \"flag IS NOT 'removed'\"")]),
     ("a dropped belief stays dropped", "starter_agent/bdi.py", [(
-        '    if latest is None or latest["flag"] in ("removed", "dropped"):\n        return None\n    return store.revise("beliefs"',
-        '    if latest is None or latest["flag"] == "removed":\n        return None\n    return store.revise("beliefs"')]),
+        '    if latest is None or latest["flag"] in ("removed", "dropped"):\n        return None\n    if latest["flag"] == flag:',
+        '    if latest is None or latest["flag"] == "removed":\n        return None\n    if latest["flag"] == flag:')]),
     ("intentions reopen makes it active", "starter_agent/bdi.py", [(
         'status="active", evidence="[]")', 'status="done", evidence="[]")')]),
     ("only a done intention reopens", "starter_agent/bdi.py", [(
@@ -505,8 +505,8 @@ MUTANTS = [
     ("V4 the compare's two sides are the right way round", "starter_agent/models.py", [(
         "    if counted > guessed:\n", "    if counted < guessed:\n")]),
     ("a count far over the estimate is printed", "starter_agent/models.py", [(
-        '"let through a prompt too long for the window.", file=sys.stderr)',
-        '"let through a prompt too long for the window.", file=open(os.devnull, "w"))')]),
+        'f"let through a prompt too long for the window.{refuses}", file=sys.stderr)',
+        'f"let through a prompt too long for the window.{refuses}", file=open(os.devnull, "w"))')]),
     ("a count far under the estimate is kept for the log", "starter_agent/models.py", [(
         '    COUNTS.append(f"{said}, over a quarter fewer")\n', "")]),
     ("a count far under is printed only with a known risk of a cut", "starter_agent/models.py", [(
@@ -599,7 +599,8 @@ MUTANTS = [
         "    return found if isinstance(found, int) and found > 0 else None")]),
     ("M1 a count far over the estimate is printed each time, not once per run", "starter_agent/models.py", [
         ('        print(f"Note: {said}, over a quarter more.', '        note_once(key="more", text=f"Note: {said}, over a quarter more.'),
-        ('"let through a prompt too long for the window.", file=sys.stderr)', '"let through a prompt too long for the window.")')]),
+        ('f"let through a prompt too long for the window.{refuses}", file=sys.stderr)',
+         'f"let through a prompt too long for the window.{refuses}")')]),
     ("M31 a session that fits whole is read whole, by the whole-prompt check", "starter_agent/curiosity.py", [(
         "    if prompt_size(prompt(mine)) <= limit:\n        return mine\n", "")]),
     # --- Round 6: the answer cap only for a server that shifts, with the quarter to spare (CC's call) -----
@@ -731,6 +732,70 @@ MUTANTS = [
         "        take_stopped()                     # forget an answer that stopped before this call (a chat turn's)\n",
         "")]),
     ("a 'length' finish is recorded for curiosity", "starter_agent/models.py", [("    STOPPED.append(room)\n", "")]),
+    # --- Round 9: Kat's PR #2 (AlleyTill, with Zaq), folded in with the adjustments we promised (CC, 23 Dec) ----
+    ("K1 the demo replaces a belief on the same subject", "starter_agent/models.py", [(
+        '            belief["supersedes"] = old\n', '            pass\n')]),
+    ("K2 the demo reads the beliefs it was handed", "starter_agent/models.py", [(
+        'prompt.partition("YOUR CURRENT BELIEFS:")[2]', 'prompt.partition("YOUR CURRENT BELIEF:")[2]')]),
+    ("K3 the demo replaces the newest belief that matches", "starter_agent/models.py", [(
+        "    for belief_id, old in reversed(beliefs):\n", "    for belief_id, old in beliefs:\n")]),
+    ("K4 the demo still reads a belief flagged for review", "starter_agent/models.py", [(
+        r'(confidence [0-9.]+[^)]*\)', r'(confidence [0-9.]+\)')]),
+    ("K5 an unrelated belief is never replaced", "starter_agent/models.py", [(
+        "        if shared >= 2 and shared * 2 >= min(len(mine), len(content_words(old))):\n",
+        "        if shared or True:\n")]),
+    ("K6 a replace needs two shared content words", "starter_agent/models.py", [(
+        "        if shared >= 2 and shared * 2 >=", "        if shared * 2 >=")]),
+    ("K7 a replace needs half the shorter one's content words, not the longer's", "starter_agent/models.py", [(
+        "shared * 2 >= min(len(mine), len(content_words(old)))", "shared * 2 >= max(len(mine), len(content_words(old)))")]),
+    ("K8 half the shorter one's, whichever is the old belief (the r2 verifier's R3)", "starter_agent/models.py", [(
+        "shared * 2 >= min(len(mine), len(content_words(old)))", "shared * 2 >= len(content_words(old))")]),
+    ("K9 exactly half is enough (the r2 verifier's R5)", "starter_agent/models.py", [(
+        "shared * 2 >= min(len(mine), len(content_words(old)))", "shared * 2 > min(len(mine), len(content_words(old)))")]),
+    ("K10 stopwords are left out of the word rules", "starter_agent/models.py", [(
+        'text.lower())) - STOPWORDS\n', 'text.lower()))\n')]),
+    ("K11 the word rules count digits", "starter_agent/models.py", [(
+        're.findall(r"[a-z0-9]+", text.lower())', 're.findall(r"[a-z]+", text.lower())')]),
+    ("K12 the word rules ignore case (the r2 verifier's R6)", "starter_agent/models.py", [(
+        're.findall(r"[a-z0-9]+", text.lower())', 're.findall(r"[a-z0-9]+", text)')]),
+    ("K13 the duplicate-desire note uses content words", "starter_agent/bdi.py", [(
+        '        theirs = content_words(desire["text"])\n', '        theirs = set(desire["text"].lower().split())\n')]),
+    ("K14 the duplicate-desire note needs three quarters, not 60%", "starter_agent/bdi.py", [(
+        "len(mine & theirs) * 4 >= 3 * min(", "len(mine & theirs) * 10 >= 6 * min(")]),
+    ("K15 exactly three quarters gets the duplicate-desire note", "starter_agent/bdi.py", [(
+        "len(mine & theirs) * 4 >= 3 * min(", "len(mine & theirs) * 4 > 3 * min(")]),
+    ("K16 `ok` on a belief nothing flagged makes no new version", "starter_agent/bdi.py", [(
+        '    if latest["flag"] == flag:', '    if False:')]),
+    ("K17 `ok` on an unflagged belief says nothing changed", "starter_agent/cli.py", [(
+        "        if new is not None and before is not None and new == before[\"id\"]:\n",
+        "        if False:\n")]),
+    ("K18 `desire add` notes a desire that says nearly the same", "starter_agent/cli.py", [(
+        "        twin = bdi.similar_desire(store, text)\n", "        twin = None\n")]),
+    ("K19 `desire add` looks for a twin before it adds", "starter_agent/cli.py", [(
+        "        twin = bdi.similar_desire(store, text)\n        print(f\"Desire #{bdi.add_desire(store, text, a.rank)} added.\")\n",
+        "        print(f\"Desire #{bdi.add_desire(store, text, a.rank)} added.\")\n        twin = bdi.similar_desire(store, text)\n")]),
+    ("K20 `curious adopt` notes a desire that says nearly the same", "starter_agent/cli.py", [(
+        '    twin = bdi.similar_desire(store, question["text"]) if a.action == "adopt" and question else None\n',
+        "    twin = None\n")]),
+    ("K21 `curious adopt` looks for a twin before it adopts", "starter_agent/cli.py", [(
+        '    twin = bdi.similar_desire(store, question["text"]) if a.action == "adopt" and question else None\n'
+        "    result = act(store, a.id) if a.id is not None else None\n",
+        "    result = act(store, a.id) if a.id is not None else None\n"
+        '    twin = bdi.similar_desire(store, question["text"]) if a.action == "adopt" and question else None\n')]),
+    ("K22 an intention adopted from a question says so", "starter_agent/cli.py", [(
+        '    if desire["source"] == "curiosity":\n', "    if False:\n")]),
+    ("K23 an intention from your own desire says you wrote it", "starter_agent/cli.py", [(
+        'return f"(words copied from desire #{desire[\'id\']}, which you wrote)"', 'return "(words copied)"')]),
+    ("K24 Anthropic's note keeps the undercount warning", "starter_agent/models.py", [(
+        '        print(f"Note: {said}, over a quarter more. The estimate undercounts your text, so the length check may "\n'
+        '              f"let through a prompt too long for the window.{refuses}", file=sys.stderr)\n',
+        '        print(f"Note: {said}, over a quarter more." + (" The estimate undercounts your text, so the length "\n'
+        '              "check may let through a prompt too long for the window." if cuts else "") + refuses,\n'
+        '              file=sys.stderr)\n')]),
+    ("K25 Anthropic's note says it refuses rather than cuts", "starter_agent/models.py", [(
+        '" This server refuses such a prompt rather than cutting it: the turn fails "', '" "')]),
+    ("K26 only a server that refuses says so", "starter_agent/models.py", [(
+        '        refuses = ("" if cuts else', '        refuses = ("" if False else')]),
     # --- Round 3: this harness --------------------------------------------------------------------------
     ("the snapshot copies only the code", "tests/mutants.py", [(
         "    for name in CODE:\n", "    for name in [p.name for p in root.iterdir()]:\n")]),

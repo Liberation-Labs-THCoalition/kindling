@@ -328,3 +328,90 @@ def test_an_intention_says_whether_its_words_were_yours_or_the_agents_question(c
     capsys.readouterr()
     assert cli("intentions") == 0
     assert "adopted from a question the agent raised in turn" in capsys.readouterr().out
+
+
+# --- The fold of Kat's PR #2 (CC, 23 Dec 2026): the word rules leave out stopwords and count digits ------
+
+@pytest.mark.parametrize("first, second", [
+    ("my advisor is Dr. Lee", "my deadline is Friday"),             # they share only "my" and "is"
+    ("my advisor is Lee", "my advisor is Kim"),                     # one content word shared: both stay
+    ("the rats in cage 2 weigh more than the mice in cage 5",       # two shared, but under half of either
+     "the cage rota for the rats hangs on the lab wall"),
+], ids=["stopwords-only", "one-content-word", "two-but-under-half"])
+def test_short_unrelated_beliefs_are_both_kept_in_the_demo(cli, capsys, first, second):
+    assert cli("chat", f"remember: {first}") == 0 and cli("chat", f"remember: {second}") == 0
+    assert "replaces" not in capsys.readouterr().out
+    assert cli("beliefs") == 0 and capsys.readouterr().out.count("\n") == 2
+
+
+def test_a_belief_restated_with_a_new_value_still_replaces_the_first_in_the_demo(cli, capsys):
+    assert cli("chat", "remember: my advisor is Dr. Lee") == 0
+    assert cli("chat", "remember: my advisor is now Dr. Kim") == 0
+    assert "(replaces #1)" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("first, second", [
+    ("my advisor is Dr. Lee", "my advisor Dr. Kim moved to another office building"),   # the new one is longer
+    ("my advisor Dr. Kim moved to another office building", "my advisor is Dr. Lee"),   # the old one is longer
+], ids=["new-longer", "old-longer"])
+def test_half_of_the_shorter_beliefs_content_words_is_enough_to_replace_in_the_demo(cli, capsys, first, second):
+    """2 of 3 content words shared with the short one, 2 of 7 with the long one: it is the shorter that counts,
+    whichever of the two is the new belief."""
+    assert cli("chat", f"remember: {first}") == 0 and cli("chat", f"remember: {second}") == 0
+    assert "(replaces #1)" in capsys.readouterr().out
+
+
+def test_exactly_half_of_the_shorter_beliefs_content_words_is_enough_to_replace_in_the_demo(cli, capsys):
+    # {advisor, dr, lee, smiles} and {advisor, dr, kim, who, frowns}: 2 shared, exactly half of 4
+    assert cli("chat", "remember: my advisor Dr. Lee smiles") == 0
+    assert cli("chat", "remember: my advisor is now Dr. Kim, who frowns") == 0
+    assert "(replaces #1)" in capsys.readouterr().out
+
+
+def test_the_demo_replaces_the_newest_belief_that_matches(cli, capsys):
+    assert cli("chat", "remember: the mice eat pellets in the morning") == 0
+    assert cli("chat", "remember: the rats drink water at night") == 0
+    assert "replaces" not in capsys.readouterr().out
+    assert cli("chat", "remember: the mice and rats eat pellets and drink water") == 0
+    assert "(replaces #2)" in capsys.readouterr().out
+
+
+def test_the_demo_still_replaces_a_belief_flagged_for_review(cli, capsys, tmp_path):
+    store = Store(str(tmp_path / "agent.db"), Clock())
+    store.append("beliefs", {"text": "my experiment uses 40 mice", "confidence": 0.6, "evidence": "[]",
+                             "flag": "review"})
+    assert cli("chat", "remember: my experiment uses 50 mice, not 40") == 0
+    assert "(replaces #1)" in capsys.readouterr().out
+
+
+def test_content_words_are_lower_case_letters_and_digits_without_stopwords():
+    from starter_agent.models import content_words
+    assert content_words("Figure 3B: the Mice ate 40 g, not 45") == {"figure", "3b", "mice", "ate", "40", "g", "45"}
+
+
+def test_desire_add_notes_a_desire_that_says_nearly_the_same(cli, capsys):
+    assert cli("desire", "add", "Find out why the mice lose weight") == 0
+    capsys.readouterr()
+    assert cli("desire", "add", "find out why mice lose weight") == 0
+    out = capsys.readouterr().out
+    assert "Desire #2 added." in out and "desire #1 already says nearly the same" in out
+
+
+@pytest.mark.parametrize("first, second, noted", [
+    ("Weigh the mice every week", "Weigh the mice each week", True),        # 3 of 4 content words: the note
+    ("Write the methods section", "Write the results section", False),      # 2 of 3: two different desires
+    ("Replicate figure 3", "Replicate figure 4", False),                    # the digit is a word: 2 of 3
+], ids=["three-quarters", "methods-results", "figure-3-figure-4"])
+def test_the_duplicate_desire_note_needs_three_quarters_of_the_smaller_set_of_content_words(cli, capsys, first,
+                                                                                           second, noted):
+    assert cli("desire", "add", first) == 0 and cli("desire", "add", second) == 0
+    assert ("already says nearly the same" in capsys.readouterr().out) is noted
+
+
+def test_adopting_a_question_with_no_twin_gets_no_duplicate_note(cli, capsys):
+    """The twin is looked for before the adopt, so the adopted desire never counts as its own twin."""
+    assert cli("chat", "why do the mice lose weight?") == 0 and cli("session", "end") == 0
+    capsys.readouterr()
+    assert cli("curious", "adopt", "1") == 0
+    out = capsys.readouterr().out
+    assert "Adopted as desire #1" in out and "already says" not in out

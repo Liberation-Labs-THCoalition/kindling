@@ -61,9 +61,11 @@ Run every command from inside this folder.
    On Windows, two tests that check Linux and macOS file modes and time zones are skipped.
 3. **Try it with the fake model first.** It needs no key and downloads nothing. The "model" is four rules
    (in `models.py`, `demo_brain`): a message starting `remember:` becomes a belief, always at confidence 0.60
-   (the demo never changes it; a real model sets its own); a second `remember:` sharing at least half its words
-   with a current belief replaces it, so `beliefs history` shows both versions; a message ending in `?`
-   gets "I'm not sure about that yet", which curiosity notices when the session ends.
+   (the demo never changes it; a real model sets its own); a second `remember:` sharing at least two content
+   words with a current belief, and at least half the shorter one's, replaces it, so `beliefs history` shows
+   both versions (words like "my" and "is" don't count, digits do: "my advisor is Dr. Lee" then "my deadline
+   is Friday" keeps both); a message ending in `?` gets "I'm not sure about that yet", which curiosity
+   notices when the session ends.
    <!-- tests/test_cli.py runs every line of the next block -->
    ```
    python -m starter_agent chat "remember: my experiment uses 40 mice"
@@ -276,7 +278,9 @@ won't say its version, and when it is assuming a window.
 
 After each reply, the server's own count of the prompt (Ollama, OpenAI-compatible and Anthropic replies carry
 one) is compared with the estimate. A count over a quarter *above* it is printed: the estimate undercounted
-your text, so the length check may let through a prompt that doesn't fit. A count over a quarter *below* it
+your text, so the length check may let through a prompt that doesn't fit. For Anthropic the note also says
+that it refuses such a prompt rather than cutting it, so nothing is lost in silence (Kat's point, in PR #2).
+A count over a quarter *below* it
 goes in the log (`log`) only. Ollama's prompt cache makes that usual, since it counts only what it didn't
 reuse, but a cut looks the same: Nexus found that a prompt Ollama cut counts about half the window. So where
 a cut is possible (an assumed window, or an Ollama older than 0.32.1 or whose version Kindling can't read),

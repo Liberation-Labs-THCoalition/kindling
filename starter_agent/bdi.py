@@ -12,9 +12,8 @@ Kintsugi's BDI cut to the smallest version that runs; Kintsugi's design began in
   done intention (`intentions reopen`). Every change the model's block makes is shown to you after the reply.
 """
 import json
-import re
 
-from .models import one_line
+from .models import content_words, one_line
 
 ACT_SYSTEM = """You are a research assistant with a memory of past sessions. Answer the student's last \
 message, using what you recall, your current beliefs and your current intention where they help.
@@ -49,12 +48,14 @@ def next_rank(store):
 
 
 def similar_desire(store, text):
-    """The live desire sharing at least 60% of its words with `text` (the smaller set), else None."""
-    words = lambda s: set(re.findall(r"[a-z0-9]+", s.lower()))
-    mine = words(text)
+    """The live desire sharing at least three quarters of its content words with `text` (of the smaller set),
+    else None. Content words leave out stopwords and count digits (models.content_words), so "Write the
+    methods section" and "Write the results section" (two of three) are two desires, and so are "Replicate
+    figure 3" and "Replicate figure 4". Only a note: it never blocks an add."""
+    mine = content_words(text)
     for desire in live_desires(store):
-        theirs = words(desire["text"])
-        if mine and theirs and len(mine & theirs) * 10 >= 6 * min(len(mine), len(theirs)):
+        theirs = content_words(desire["text"])
+        if mine and theirs and len(mine & theirs) * 4 >= 3 * min(len(mine), len(theirs)):
             return desire
     return None
 
@@ -102,7 +103,8 @@ def current_beliefs(store):
 
 def review_belief(store, belief_id, flag):
     """Your word on a belief: flag None (`beliefs ok`: it stands) or "dropped" (`beliefs drop`: stop using
-    it; its history stays). Appends a version. None if `belief_id` isn't a current belief."""
+    it; its history stays). Appends a version, and returns its id; `ok` on a belief nothing flagged changes
+    nothing, so it appends none and returns the belief's own id. None if `belief_id` isn't a current belief."""
     latest = store.latest("beliefs", belief_id)
     if latest is None or latest["flag"] in ("removed", "dropped"):
         return None
